@@ -419,7 +419,7 @@ let apiKey = '';
 let accessCode = '';
 let period = 'day';
 const drafts = {};
-const closedGroups = new Set(['signe','perdu']);
+const closedGroups = new Set(['signe','plustard','perdu']);
 const EM = {restaurant:'🍽',coiffeur:'✂️','garage automobile':'🚗',paysagiste:'🌿',plombier:'🔧',maçon:'🏗',couvreur:'🏠',peintre:'🎨',menuisier:'🪵','institut beauté':'💅',boulangerie:'🥐',pharmacie:'💊','électricien':'⚡',carreleur:'🧱',plaquiste:'📐',chauffagiste:'🔥',charpentier:'🪚',serrurier:'🔑','façadier':'🏢',terrassier:'🚜'};
 const activeChips = new Set([...document.querySelectorAll('#chips .chip.on')].map(c=>c.dataset.v)); // source unique : les chips « on » du HTML
 
@@ -433,10 +433,11 @@ const ST = [
   ['rdv','📅 RDV'],
   ['bdc','📝 Devis envoyé'],
   ['signe','✅ Signé'],
+  ['plustard','🧊 Plus tard (débordé)'],
   ['perdu','❌ Perdu'],
 ];
 const STL = Object.fromEntries(ST);
-const ST_COL = {appeler:'var(--blue)',nrp:'var(--line2)',rappel:'var(--amber)',maquette:'var(--amber)',envoyee:'var(--blue)',rdv:'var(--pink)',bdc:'var(--pink)',signe:'var(--green)',perdu:'var(--red)'};
+const ST_COL = {appeler:'var(--blue)',nrp:'var(--line2)',rappel:'var(--amber)',maquette:'var(--amber)',envoyee:'var(--blue)',rdv:'var(--pink)',bdc:'var(--pink)',signe:'var(--green)',plustard:'var(--line2)',perdu:'var(--red)'};
 const PRE_CALL = ['appeler','nrp','rappel']; // étapes où le prochain geste est un appel
 const DONE = ['signe','perdu'];
 const PLANTE = [['1','1 · Accroche'],['2','2 · Observation'],['3','3 · Rebond'],['4','4 · Offre'],['5','5 · Petite demande']];
@@ -1128,6 +1129,11 @@ function setStatut(id,st){
   s.hist.push({t:Date.now(),from,to:st,call});
   s.statut=st;
   if(st==='nrp') s.tentatives=(s.tentatives||0)+1;
+  // Plus tard : sans date, relance automatique dans 1 mois à 17h30 (il remonte seul dans « À faire aujourd'hui »)
+  if(st==='plustard'&&!(s.rappel&&new Date(s.rappel)>new Date())){
+    const d=new Date(); d.setMonth(d.getMonth()+1); d.setHours(17,30,0,0);
+    s.rappel=localDT(d); toast('🧊 Rangé · relance le '+fmt(d));
+  }
   touch(p); save(); renderSuivi(); renderRetour();
 }
 
@@ -1228,9 +1234,10 @@ function renderSuivi(){
   const wrap=document.getElementById('sv-list'); if(!wrap)return;
   const q=(document.getElementById('sv-q').value||'').trim().toLowerCase();
   let list=prospects.filter(p=>p.suivi&&p.nom);
-  const active=list.filter(p=>!DONE.includes(p.suivi.statut)).length;
+  const active=list.filter(p=>!DONE.includes(p.suivi.statut)&&p.suivi.statut!=='plustard').length;
+  const later=list.filter(p=>p.suivi.statut==='plustard').length;
   const signed=list.filter(p=>p.suivi.statut==='signe').length;
-  document.getElementById('sv-count').textContent=`${active} en cours · ${signed} signé${signed>1?'s':''}`;
+  document.getElementById('sv-count').textContent=`${active} en cours · ${later} plus tard · ${signed} signé${signed>1?'s':''}`;
   if(q) list=list.filter(p=>p.nom.toLowerCase().includes(q));
   if(!list.length){
     wrap.innerHTML=`<div class="empty"><div class="ei">📋</div>${q?'Aucun résultat':'Ton suivi est vide.<br>Ajoute des prospects depuis la Recherche (➕ À appeler) ou avec ➕ Ajouter.'}</div>`;
