@@ -1151,7 +1151,8 @@ function setField(id,f,v){
   const p=byId(id);if(!p||!p.suivi)return;
   if(f==='tel') p.tel=v; else p.suivi[f]=v;
   touch(p);
-  if(f==='rappel'&&v&&['appeler','nrp','perdu'].includes(p.suivi.statut)) return setStatut(id,'rappel');
+  // Une date seule ne change pas l'étape (sinon un prospect jamais eu au tél. passait en « Rappel » et comptait un appel)
+  if(f==='rappel'&&v&&p.suivi.statut==='perdu') return setStatut(id,'rappel');
   save(); renderSuivi();
 }
 
