@@ -155,6 +155,45 @@ body{background:var(--ink);color:var(--txt);font-family:'Inter',sans-serif;min-h
 .step-txt{font-size:13px;line-height:1.7;font-style:italic;color:var(--txt);margin-bottom:5px;}
 .step-pause{font-size:11px;color:var(--amber);font-weight:500;}
 .step-note{font-size:11px;color:var(--txt2);margin-top:4px;line-height:1.5;}
+/* --- Bloc « À rappeler » (en haut, Recherche + Suivi) --- */
+#todo{padding:12px 16px 0;}
+#todo:empty{display:none;}
+body[data-pg="pitch"] #todo,body[data-pg="retour"] #todo{display:none;}
+.td{background:var(--ink2);border:1px solid var(--line);border-radius:var(--r-lg);padding:10px 12px;}
+.td>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;font-weight:700;}
+.td>summary::-webkit-details-marker{display:none;}
+.td>summary::before{content:'▸';color:var(--txt2);}
+.td[open]>summary::before{content:'▾';}
+.td-pill{font-size:10px;padding:2px 7px;border-radius:7px;font-weight:600;}
+.td-h{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin:10px 0 5px;}
+.td-row{display:flex;align-items:center;gap:8px;background:var(--ink3);border:1px solid var(--line);border-left:3px solid var(--line2);border-radius:var(--r);padding:8px 9px;margin-bottom:5px;cursor:pointer;}
+.td-inf{flex:1;min-width:0;}
+.td-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.td-sub{font-size:11px;color:var(--txt2);margin-top:2px;line-height:1.4;}
+.td-note{font-size:11px;color:var(--txt2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-style:italic;}
+.td-late,.td-nodate{border-left-color:var(--red);}
+.td-late .td-when,.td-nodate .td-when{color:var(--red);font-weight:700;}
+.td-today{border-left-color:var(--amber);}
+.td-today .td-when{color:var(--amber);font-weight:600;}
+.td-rdv{border-left-color:var(--pink);}
+.td-rdv .td-when{color:var(--pink);font-weight:600;}
+.td-btn{background:var(--ink2);border:1px solid var(--line2);border-radius:var(--r);padding:8px 10px;font-size:11px;font-weight:600;color:var(--txt);cursor:pointer;font-family:'Inter',sans-serif;flex-shrink:0;}
+.td-tel{background:var(--green);color:#000;border-radius:50%;width:40px;height:40px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.td-tel svg{width:18px;height:18px;}
+.sv{scroll-margin-top:52px;}
+.nodate{display:inline-block;background:var(--red-d);color:var(--red);font-size:10px;font-weight:700;padding:1px 6px;border-radius:6px;margin-left:4px;}
+.inp.need{border-color:var(--red);}
+/* --- Choix de la date de rappel --- */
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:400;display:none;align-items:flex-end;justify-content:center;}
+.sheet-bg.on{display:flex;}
+.sheet{background:var(--ink2);border:1px solid var(--line);border-radius:var(--r-lg) var(--r-lg) 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));width:100%;max-width:440px;display:flex;flex-direction:column;gap:10px;}
+@media (min-width:700px){.sheet-bg{align-items:center;}.sheet{border-radius:var(--r-lg);}}
+.dt-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.dt-opt{background:var(--ink3);border:1px solid var(--line);border-radius:var(--r);padding:11px 10px;text-align:left;color:var(--txt);font-family:'Inter',sans-serif;cursor:pointer;display:flex;flex-direction:column;gap:3px;}
+.dt-opt b{font-size:12px;}
+.dt-opt span{font-size:11px;color:var(--txt2);}
+.dt-opt.def{border-color:var(--blue);background:var(--blue-d);}
+.dt-opt.def b{color:var(--blue);}
 </style>
 </head>
 <body>
@@ -175,6 +214,7 @@ body{background:var(--ink);color:var(--txt);font-family:'Inter',sans-serif;min-h
   <div class="nt" data-pg="pitch" onclick="go('pitch',this)">💬 Pitch</div>
 </div>
 <div class="sync" id="sync"></div>
+<div id="todo"></div>
 
 <div class="pg" id="pg-search">
   <div class="api-banner" id="api-banner">
@@ -405,6 +445,16 @@ body{background:var(--ink);color:var(--txt);font-family:'Inter',sans-serif;min-h
     <div class="obj"><div class="oa">Noter la <b>raison exacte</b> du refus · maquette envoyée sous 48 h · relancer au créneau prévu. Artisans : tester 8h-9h et 17h-18h30.</div></div>
   </div>
 </div>
+</div><!-- fin #pg-pitch (fermeture manquante : cachait les toasts hors de l'onglet Pitch) -->
+
+<div class="sheet-bg" id="dt-sheet" onclick="if(event.target===this)dtCancel()">
+  <div class="sheet">
+    <div><div class="pg-title" id="dt-title">Rappeler quand ?</div><div class="pg-sub" id="dt-sub"></div></div>
+    <div class="dt-opts" id="dt-opts"></div>
+    <div><div class="lbl">Ou une autre date / heure</div><input class="inp" type="datetime-local" id="dt-inp"></div>
+    <div class="row2"><button class="btn ghost" onclick="dtCancel()">Annuler</button><button class="btn" onclick="dtOk()">Valider</button></div>
+  </div>
+</div>
 
 <div class="toast" id="toast"></div>
 
@@ -438,6 +488,10 @@ const STL = Object.fromEntries(ST);
 const ST_COL = {appeler:'var(--blue)',nrp:'var(--line2)',rappel:'var(--amber)',maquette:'var(--amber)',envoyee:'var(--blue)',rdv:'var(--pink)',bdc:'var(--pink)',signe:'var(--green)',plustard:'var(--line2)',perdu:'var(--red)'};
 const PRE_CALL = ['appeler','nrp','rappel']; // étapes où le prochain geste est un appel
 const DONE = ['signe','perdu'];
+const DATE_REQ = ['rappel','plustard']; // étapes impossibles sans date de rappel
+// Créneaux d'appel de Hugo : jour (0 = dimanche) -> [début, fin] en minutes. Jamais vendredi ni week-end.
+const SLOTS = {1:[1050,1140],2:[1050,1100],3:[720,840],4:[1050,1140]};
+const PHONE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>';
 const PLANTE = [['1','1 · Accroche'],['2','2 · Observation'],['3','3 · Rebond'],['4','4 · Offre'],['5','5 · Petite demande']];
 const REASONS = ['Pas besoin','A déjà un site','Bouche-à-oreille suffit','Pas le temps','Trop cher','Pas intéressé','Faux numéro / fermé'];
 
@@ -616,6 +670,7 @@ function init(){
   accessCode=lsGet('pp_code','');
   if(!accessCode) document.getElementById('lock').classList.add('on'); else pull();
   document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') pull(); });
+  setInterval(renderTodo,60000); // un rappel qui passe l'heure devient « en retard » sans recharger
 }
 
 function go(id,el){
@@ -624,6 +679,7 @@ function go(id,el){
   document.querySelectorAll('.nt').forEach(t=>t.classList.remove('on'));
   document.getElementById('pg-'+id).classList.add('on');
   if(el) el.classList.add('on');
+  document.body.dataset.pg=id;
   lsSet('pp_tab',id);
   if(id==='retour') renderRetour();
   if(id==='suivi') renderSuivi();
@@ -1111,14 +1167,23 @@ function addManual(){
   p.archived=false;
   p.suivi=newSuivi(st);
   if(note) p.suivi.notes.push({t:Date.now(),txt:note});
+  if(DATE_REQ.includes(st)) p.suivi.rappel=localDT(dateChoices(st)[0].d); // jamais de « Rappel » sans date
   touch(p);
   ['add-nom','add-tel','add-sect','add-note'].forEach(i=>document.getElementById(i).value='');
   document.getElementById('add-box').classList.remove('on');
   save(); renderAll();
   toast('📋 Ajouté au suivi');
+  if(DATE_REQ.includes(st)) askDate(p.id,null,'date');
 }
 
 function setStatut(id,st){
+  const p=byId(id);if(!p||!p.suivi)return;
+  if(p.suivi.statut===st)return;
+  if(DATE_REQ.includes(st)) return askDate(id,st,'statut'); // « Rappel » / « Plus tard » : date obligatoire
+  applyStatut(id,st);
+}
+
+function applyStatut(id,st){
   const p=byId(id);if(!p||!p.suivi)return;
   const s=p.suivi, from=s.statut;
   if(from===st)return;
@@ -1147,19 +1212,114 @@ function noAnswer(id){
 
 function setField(id,f,v){
   const p=byId(id);if(!p||!p.suivi)return;
+  if(f==='rappel'&&!v&&DATE_REQ.includes(p.suivi.statut)){ toast('Date obligatoire en « Rappel » / « Plus tard »'); renderSuivi(); return; }
   if(f==='tel') p.tel=v; else p.suivi[f]=v;
   touch(p);
   // Une date seule ne change pas l'étape (sinon un prospect jamais eu au tél. passait en « Rappel » et comptait un appel)
-  if(f==='rappel'&&v&&p.suivi.statut==='perdu') return setStatut(id,'rappel');
+  if(f==='rappel'&&v&&p.suivi.statut==='perdu') return applyStatut(id,'rappel');
   save(); renderSuivi();
 }
 
+// Une note qui parle de rappel sans date prévue → on propose de la dater tout de suite
+const RAPPEL_RX = /rappel|recontact|relanc|demain|lundi|mardi|mercredi|jeudi|vendredi|semaine prochaine/i;
 function addNote(id){
   const p=byId(id);if(!p||!p.suivi)return;
   const txt=(drafts[id]||'').trim(); if(!txt)return;
   p.suivi.notes.push({t:Date.now(),txt});
   delete drafts[id];
   touch(p); save(); renderSuivi();
+  const w=whenOf(p);
+  if(RAPPEL_RX.test(txt)&&!DONE.includes(p.suivi.statut)&&!(w&&w>new Date())) askDate(id,null,'date','Tu parles de rappel : quand ?');
+}
+
+// ---------- Date de rappel (créneaux d'appel) ----------
+function whenOf(p){ const r=p.suivi&&p.suivi.rappel; if(!r) return null; const d=new Date(r); return isNaN(d)?null:d; }
+function slotAt(d){ const s=SLOTS[d.getDay()]; if(!s) return null; const x=new Date(d); x.setHours(Math.floor(s[0]/60),s[0]%60,0,0); return x; }
+// Premier début de créneau strictement après « from »
+function nextSlot(from){
+  const d=new Date(from);
+  for(let i=0;i<21;i++){ const x=slotAt(d); if(x&&x>from) return x; d.setDate(d.getDate()+1); d.setHours(0,0,0,0); }
+  return new Date(from);
+}
+function dayAfter(d,n){ const x=new Date(d); x.setDate(x.getDate()+n); x.setHours(0,0,0,0); return x; }
+function dateChoices(kind){
+  const now=new Date(), a=nextSlot(now), b=nextSlot(dayAfter(a,1));
+  const m=new Date(now); m.setMonth(m.getMonth()+1); m.setHours(0,0,0,0);
+  const c=[{l:'Prochain créneau',d:a},{l:'Créneau suivant',d:b},{l:'Dans 1 semaine',d:nextSlot(dayAfter(now,7))},{l:'Dans 1 mois',d:nextSlot(m)}];
+  if(kind==='plustard') c.unshift(c.pop()); // « Plus tard » : 1 mois proposé en premier
+  return c;
+}
+
+let dt=null;
+function askDate(id,st,mode,title){
+  const p=byId(id); if(!p||!p.suivi) return;
+  const ch=dateChoices(st||p.suivi.statut);
+  const w=whenOf(p), cur=w&&w>new Date()?p.suivi.rappel:'';
+  dt={id,st,mode,ch};
+  document.getElementById('dt-title').textContent=title||(st==='plustard'?'Relancer quand ?':'Rappeler quand ?');
+  document.getElementById('dt-sub').textContent=p.nom+(mode==='statut'?` · passe en « ${STL[st].replace(/^\S+\s/,'')} »`:'');
+  document.getElementById('dt-opts').innerHTML=ch.map((c,i)=>`<button class="dt-opt ${i===0?'def':''}" onclick="dtPick(${i})"><b>${esc(c.l)}</b><span>${esc(fmt(c.d))}</span></button>`).join('');
+  document.getElementById('dt-inp').value=cur||localDT(ch[0].d);
+  document.getElementById('dt-sheet').classList.add('on');
+}
+function dtClose(){ document.getElementById('dt-sheet').classList.remove('on'); }
+function dtPick(i){ if(dt) dtApply(localDT(dt.ch[i].d)); }
+function dtOk(){ const v=document.getElementById('dt-inp').value; if(!v){ toast('Choisis une date'); return; } dtApply(v); }
+function dtApply(v){
+  const {id,st,mode}=dt; dt=null; dtClose();
+  const p=byId(id); if(!p||!p.suivi) return;
+  if(mode==='statut'){ p.suivi.rappel=v; applyStatut(id,st); }
+  else setField(id,'rappel',v);
+  toast('Rappel : '+fmt(new Date(v)));
+}
+function dtCancel(){
+  const d=dt; dt=null; dtClose();
+  if(d&&d.mode==='statut'){ renderSuivi(); toast('Étape non changée : il faut une date'); }
+}
+
+// ---------- Bloc « À rappeler » ----------
+let todoOpen=true;
+function openFiche(id){
+  const p=byId(id); if(!p||!p.suivi) return;
+  const q=document.getElementById('sv-q'); if(q) q.value='';
+  closedGroups.delete(p.suivi.statut);
+  go('suivi',document.querySelector('.nt[data-pg="suivi"]'));
+  const el=document.querySelector(`.sv[data-id="${id}"]`);
+  if(el){ el.classList.add('open'); el.scrollIntoView({behavior:'smooth',block:'start'}); }
+}
+function todoRow(p,kind){
+  const s=p.suivi, w=whenOf(p), tel=(p.tel||'').replace(/[^\d+]/g,'');
+  const last=s.notes&&s.notes.length?s.notes[s.notes.length-1].txt:'';
+  const hm=w?w.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'';
+  const when=!w?'Sans date !':kind==='today'?'à '+hm:fmt(w);
+  const sub=[STL[s.statut].replace(/^\S+\s/,''),p.secteur,p.tel].filter(Boolean).join(' · ');
+  const btn=kind==='nodate'?'Dater':kind==='late'?'Reporter':'';
+  return `<div class="td-row td-${kind}" onclick="openFiche('${p.id}')">
+    <div class="td-inf">
+      <div class="td-name">${esc(p.nom)}</div>
+      <div class="td-sub"><span class="td-when">${esc(when)}</span> · ${esc(sub)}</div>
+      ${last?`<div class="td-note">${esc(last.length>80?last.slice(0,80)+'…':last)}</div>`:''}
+    </div>
+    ${btn?`<button class="td-btn" onclick="event.stopPropagation();askDate('${p.id}',null,'date')">${btn}</button>`:''}
+    ${tel?`<a class="td-tel" href="tel:${tel}" onclick="event.stopPropagation()" aria-label="Appeler ${esc(p.nom)}">${PHONE_SVG}</a>`:''}
+  </div>`;
+}
+function renderTodo(){
+  const el=document.getElementById('todo'); if(!el) return;
+  const now=new Date(), eod=endOfToday(), sod=new Date(new Date().setHours(0,0,0,0));
+  const act=prospects.filter(p=>p.suivi&&p.nom&&!DONE.includes(p.suivi.statut));
+  const byW=(a,b)=>whenOf(a)-whenOf(b);
+  const rdv=act.filter(p=>p.suivi.statut==='rdv'&&whenOf(p)&&whenOf(p)>=sod).sort(byW);
+  const rest=act.filter(p=>!rdv.includes(p));
+  const late=rest.filter(p=>whenOf(p)&&whenOf(p)<now).sort(byW);
+  const today=rest.filter(p=>whenOf(p)&&whenOf(p)>=now&&whenOf(p)<=eod).sort(byW);
+  const nodate=rest.filter(p=>DATE_REQ.includes(p.suivi.statut)&&!whenOf(p));
+  if(!late.length&&!today.length&&!nodate.length&&!rdv.length){ el.innerHTML=''; return; }
+  const pill=(n,txt,c)=>n?`<span class="td-pill" style="background:var(--${c}-d);color:var(--${c})">${n} ${txt}</span>`:'';
+  const sec=(list,txt,c,kind)=>list.length?`<div class="td-h" style="color:var(--${c})">${txt} — ${list.length}</div>${list.map(p=>todoRow(p,kind)).join('')}`:'';
+  el.innerHTML=`<details class="td" ${todoOpen?'open':''} ontoggle="todoOpen=this.open"><summary>À rappeler ${pill(late.length,'en retard','red')}${pill(today.length,"aujourd'hui",'amber')}${pill(nodate.length,'sans date','red')}${pill(rdv.length,'RDV','pink')}</summary>
+    ${sec(late,'En retard','red','late')}${sec(today,"Aujourd'hui",'amber','today')}${sec(nodate,'Sans date : à dater','red','nodate')}${sec(rdv,'RDV à venir','pink','rdv')}
+  </details>`;
 }
 
 function removeSuivi(id){
@@ -1185,6 +1345,7 @@ function svCard(p){
   if(s.statut==='nrp'&&s.tentatives) sub.push(`${s.tentatives} tentative${s.tentatives>1?'s':''}`);
   let late=false;
   if(s.rappel&&!DONE.includes(s.statut)){ const d=new Date(s.rappel); late=d<new Date(); sub.push((late?'⚠️ ':'⏰ ')+fmt(d)); }
+  const noDate=DATE_REQ.includes(s.statut)&&!whenOf(p);
   const last=s.notes.length?s.notes[s.notes.length-1].txt:'';
   const tel=(p.tel||'').replace(/[^\d+]/g,'');
   const opts=ST.map(([k,l])=>`<option value="${k}" ${k===s.statut?'selected':''}>${l}</option>`).join('');
@@ -1194,7 +1355,7 @@ function svCard(p){
       <div class="c-em">${EM[p.secteur]||'🏢'}</div>
       <div class="sv-inf">
         <div class="sv-name">${esc(p.nom)}</div>
-        <div class="sv-sub ${late?'late':''}">${esc(sub.join(' · '))}</div>
+        <div class="sv-sub ${late?'late':''}">${esc(sub.join(' · '))}${noDate?'<span class="nodate">Sans date !</span>':''}</div>
         ${last?`<div class="sv-sub">📝 ${esc(last.length>70?last.slice(0,70)+'…':last)}</div>`:''}
       </div>
       ${tel?`<a class="tel-btn" href="tel:${tel}" onclick="event.stopPropagation()">📞</a>`:''}
@@ -1204,7 +1365,7 @@ function svCard(p){
       ${regLine(p)}
       <div class="row2">
         <div><div class="lbl">Étape</div><select class="inp" onchange="setStatut('${id}',this.value)">${opts}</select></div>
-        <div><div class="lbl">Rappel prévu</div><input class="inp" type="datetime-local" value="${esc(s.rappel)}" onchange="setField('${id}','rappel',this.value)"></div>
+        <div><div class="lbl">Rappel prévu</div><input class="inp ${noDate?'need':''}" type="datetime-local" value="${esc(s.rappel)}" onchange="setField('${id}','rappel',this.value)"></div>
       </div>
       ${PRE_CALL.includes(s.statut)?`<button class="btn ghost" onclick="noAnswer('${id}')">📵 Pas décroché (+1 tentative)</button>`:''}
       <div class="row2">
@@ -1230,6 +1391,7 @@ function svCard(p){
 }
 
 function renderSuivi(){
+  renderTodo();
   const wrap=document.getElementById('sv-list'); if(!wrap)return;
   const q=(document.getElementById('sv-q').value||'').trim().toLowerCase();
   let list=prospects.filter(p=>p.suivi&&p.nom);
