@@ -194,6 +194,32 @@ body[data-pg="pitch"] #todo,body[data-pg="retour"] #todo{display:none;}
 .dt-opt span{font-size:11px;color:var(--txt2);}
 .dt-opt.def{border-color:var(--blue);background:var(--blue-d);}
 .dt-opt.def b{color:var(--blue);}
+/* --- Grande fiche client --- */
+.fc-bg{position:fixed;inset:0;background:var(--ink);z-index:250;display:none;overflow-y:auto;}
+.fc-bg.on{display:block;}
+.fc{max-width:640px;margin:0 auto;padding:10px 16px 48px;display:flex;flex-direction:column;gap:12px;}
+.fc-top{display:flex;align-items:center;gap:10px;position:sticky;top:0;background:var(--ink);padding:6px 0 8px;z-index:2;border-bottom:1px solid var(--line);}
+.fc-back{background:var(--ink3);border:1px solid var(--line);border-radius:var(--r);padding:9px 12px;color:var(--txt);font-size:13px;font-weight:600;cursor:pointer;font-family:'Inter',sans-serif;flex-shrink:0;}
+.fc-name{font-size:17px;font-weight:700;line-height:1.25;}
+.fc-box{background:var(--ink2);border:1px solid var(--line);border-radius:var(--r-lg);padding:12px 13px;display:flex;flex-direction:column;gap:6px;}
+.fc-adr{display:flex;align-items:center;gap:10px;cursor:pointer;}
+.fc-adr-t{flex:1;font-size:14px;line-height:1.45;}
+.fc-adr-b{font-size:11px;color:var(--blue);font-weight:600;flex-shrink:0;}
+.fc-recap{border-color:var(--amber);}
+.fc-h{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--amber);margin-top:8px;}
+.fc-h:first-child{margin-top:0;}
+.fc-p{font-size:13px;line-height:1.55;}
+.fc-li,.fc-li2{font-size:13px;line-height:1.55;position:relative;padding-left:14px;}
+.fc-li2{margin-left:14px;color:var(--txt2);}
+.fc-li::before,.fc-li2::before{content:'•';position:absolute;left:2px;color:var(--txt2);}
+.fc a{color:var(--blue);word-break:break-all;}
+.fc-maj{font-size:10px;color:var(--txt2);}
+.fc-ev{display:flex;gap:9px;font-size:12px;line-height:1.5;padding:6px 0;border-bottom:1px solid var(--line);}
+.fc-ev:last-child{border-bottom:none;}
+.fc-ev-d{color:var(--txt2);font-size:11px;width:82px;flex-shrink:0;}
+.fc-ev-t{flex:1;white-space:pre-wrap;}
+.fc-ev-t.st{color:var(--txt2);font-style:italic;}
+.sv-adr{font-size:11px;color:var(--txt2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 </style>
 </head>
 <body>
@@ -456,6 +482,8 @@ body[data-pg="pitch"] #todo,body[data-pg="retour"] #todo{display:none;}
   </div>
 </div>
 
+<div class="fc-bg" id="fc"><div class="fc" id="fc-body"></div></div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -467,6 +495,8 @@ let apiKey = '';
 let accessCode = '';
 let period = 'day';
 const drafts = {};
+let fiches = {};   // récaps écrits par Claude : {id:{txt,u}} (lecture seule ici)
+let fcId = null;   // prospect affiché dans la grande fiche
 const closedGroups = new Set(['signe','plustard','perdu']);
 const EM = {restaurant:'🍽',coiffeur:'✂️','garage automobile':'🚗',paysagiste:'🌿',plombier:'🔧',maçon:'🏗',couvreur:'🏠',peintre:'🎨',menuisier:'🪵','institut beauté':'💅',boulangerie:'🥐',pharmacie:'💊','électricien':'⚡',carreleur:'🧱',plaquiste:'📐',chauffagiste:'🔥',charpentier:'🪚',serrurier:'🔑','façadier':'🏢',terrassier:'🚜'};
 const activeChips = new Set([...document.querySelectorAll('#chips .chip.on')].map(c=>c.dataset.v)); // source unique : les chips « on » du HTML
@@ -614,10 +644,21 @@ async function pull(){
     renderAll();
     if(old){ lsSet('prospects_v5_backup',old); lsDel('prospects_v5'); lsDel('blocked_ids'); lsSet('pp_dirty','1'); }
     if(lsGet('pp_dirty',null)) await push(); else setSync('✓ Synchronisé');
+    loadFiches();
   }catch(e){
     if(e.code===401) return logout('Code incorrect');
     setSync('⚠️ Hors ligne : affichage des dernières données de cet appareil',true);
   }
+}
+
+// Récaps de Claude : chargés à part, une panne ici ne bloque jamais le reste
+async function loadFiches(){
+  try{
+    const r=await fetch('/api/fiches',{headers:{'x-access-code':accessCode}});
+    if(!r.ok) return;
+    fiches=await r.json()||{}; lsSet('pp_fiches',JSON.stringify(fiches));
+    renderSuivi();
+  }catch(e){}
 }
 
 // Ancienne version : drapeaux appelé / chaud / RDV / refus -> fiche de suivi
@@ -654,6 +695,8 @@ function init(){
   const saved=lsGet('gapi_key','');
   if(saved){ apiKey=saved; showOk(); }
   try{ const c=JSON.parse(lsGet('pp_cache','null')); if(c){ prospects=hydrate(c.prospects); blocked=c.blocked||[]; } }catch(e){}
+  try{ fiches=JSON.parse(lsGet('pp_fiches','{}'))||{}; }catch(e){}
+  window.addEventListener('popstate',()=>{ if(fcId) closeFiche(true); });
   document.querySelectorAll('#chips .chip').forEach(c=>{
     c.addEventListener('click',()=>{
       const v=c.dataset.v;
@@ -1279,13 +1322,63 @@ function dtCancel(){
 
 // ---------- Bloc « À rappeler » ----------
 let todoOpen=true;
+// ---------- Grande fiche client ----------
 function openFiche(id){
   const p=byId(id); if(!p||!p.suivi) return;
-  const q=document.getElementById('sv-q'); if(q) q.value='';
-  closedGroups.delete(p.suivi.statut);
-  go('suivi',document.querySelector('.nt[data-pg="suivi"]'));
-  const el=document.querySelector(`.sv[data-id="${id}"]`);
-  if(el){ el.classList.add('open'); el.scrollIntoView({behavior:'smooth',block:'start'}); }
+  if(!fcId) try{ history.pushState({fc:1},''); }catch(e){}
+  fcId=id; renderFiche();
+  const bg=document.getElementById('fc'); bg.classList.add('on'); bg.scrollTop=0;
+  document.body.style.overflow='hidden';
+}
+function closeFiche(fromBack){
+  if(!fcId) return;
+  fcId=null; document.getElementById('fc').classList.remove('on'); document.body.style.overflow='';
+  if(!fromBack) try{ history.back(); }catch(e){}
+}
+// Mini-markdown du récap (## titre, - puce, **gras**, liens) : tout est échappé d'abord
+function mdInline(t){
+  return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'$1')
+    .replace(/(https?:\/\/[^\s<)]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>');
+}
+function mdHTML(txt){
+  return (txt||'').split(/\r?\n/).map(l=>{
+    if(!l.trim()||/^# /.test(l)) return '';
+    let m;
+    if((m=l.match(/^#{2,3}\s+(.*)/))) return `<div class="fc-h">${mdInline(m[1])}</div>`;
+    if((m=l.match(/^\s{2,}[-*]\s+(.*)/))) return `<div class="fc-li2">${mdInline(m[1])}</div>`;
+    if((m=l.match(/^[-*]\s+(.*)/))) return `<div class="fc-li">${mdInline(m[1])}</div>`;
+    return `<div class="fc-p">${mdInline(l)}</div>`;
+  }).join('');
+}
+function stLabel(k){ return (STL[k]||k||'').replace(/^\S+\s/,''); }
+function renderFiche(){
+  const el=document.getElementById('fc-body'); if(!el) return;
+  const p=fcId&&byId(fcId); if(!p||!p.suivi){ closeFiche(); return; }
+  const s=p.suivi, tel=(p.tel||'').replace(/[^\d+]/g,''), w=whenOf(p);
+  const f=fiches[p.id];
+  const info=[stLabel(s.statut),w?'rappel '+fmt(w):'',p.secteur,p.rating?`⭐${p.rating} (${p.reviews} avis)`:''].filter(Boolean).join(' · ');
+  const ev=[...(s.notes||[]).map(n=>({t:n.t,txt:n.txt})),
+            ...(s.hist||[]).map(h=>({t:h.t,st:1,txt:`${h.from===h.to?'Pas décroché':stLabel(h.from)+' → '+stLabel(h.to)}${h.call?' (appel)':''}`}))]
+    .sort((a,b)=>b.t-a.t);
+  el.innerHTML=`<div class="fc-top">
+      <button class="fc-back" onclick="closeFiche()">← Retour</button>
+      <div style="flex:1;min-width:0"><div class="fc-name">${esc(p.nom)}</div><div class="sv-sub">${esc(info)}</div></div>
+      ${tel?`<a class="tel-btn" href="tel:${tel}" aria-label="Appeler">📞</a>`:''}
+    </div>
+    <div class="fc-box">
+      ${p.adresse?`<div class="fc-adr" onclick="openMaps('${p.id}')"><div class="fc-adr-t">📍 ${esc(p.adresse)}</div><div class="fc-adr-b">Itinéraire</div></div>`:'<div class="fc-p" style="color:var(--txt2)">📍 Adresse inconnue</div>'}
+      ${p.tel?`<div class="fc-p">📞 ${esc(p.tel)}</div>`:''}
+      ${s.mail?`<div class="fc-p">✉️ ${esc(s.mail)}</div>`:''}
+      ${p.website?`<div class="fc-p">🌐 <a href="${esc(p.website)}" target="_blank" rel="noopener">${esc(domainOf(p.website))}</a></div>`:''}
+    </div>
+    <div class="fc-box fc-recap">
+      ${f&&f.txt?mdHTML(f.txt)+`<div class="fc-maj">Récap mis à jour le ${esc(fmt(new Date(f.u)))}</div>`
+        :'<div class="fc-h">Où j\'en suis</div><div class="fc-p" style="color:var(--txt2)">Pas encore de récap. Ajoute une note après l\'appel : le récap se remplit le soir.</div>'}
+    </div>
+    <div class="fc-box">${svDet(p,true)}</div>
+    <div class="fc-box"><div class="fc-h" style="color:var(--txt2)">Chronologie — notes et étapes</div>
+      ${ev.length?ev.map(e=>`<div class="fc-ev"><div class="fc-ev-d">${esc(fmt(new Date(e.t)))}</div><div class="fc-ev-t ${e.st?'st':''}">${esc(e.txt)}</div></div>`).join(''):'<div class="fc-p" style="color:var(--txt2)">Rien pour l\'instant.</div>'}
+    </div>`;
 }
 function todoRow(p,kind){
   const s=p.suivi, w=whenOf(p), tel=(p.tel||'').replace(/[^\d+]/g,'');
@@ -1349,18 +1442,28 @@ function svCard(p){
   const last=s.notes.length?s.notes[s.notes.length-1].txt:'';
   const tel=(p.tel||'').replace(/[^\d+]/g,'');
   const opts=ST.map(([k,l])=>`<option value="${k}" ${k===s.statut?'selected':''}>${l}</option>`).join('');
-  const notes=[...s.notes].reverse().map(n=>`<div class="nt-i"><div class="nt-d">${fmt(new Date(n.t))}</div>${esc(n.txt)}</div>`).join('');
   return `<div class="sv ${openNow?'open':''}" data-id="${id}" style="border-left-color:${ST_COL[s.statut]}">
-    <div class="sv-top" onclick="toggleCard('${id}')">
+    <div class="sv-top" onclick="openFiche('${id}')">
       <div class="c-em">${EM[p.secteur]||'🏢'}</div>
       <div class="sv-inf">
         <div class="sv-name">${esc(p.nom)}</div>
         <div class="sv-sub ${late?'late':''}">${esc(sub.join(' · '))}${noDate?'<span class="nodate">Sans date !</span>':''}</div>
         ${last?`<div class="sv-sub">📝 ${esc(last.length>70?last.slice(0,70)+'…':last)}</div>`:''}
+        ${p.adresse?`<div class="sv-adr">📍 ${esc(p.adresse)}</div>`:''}
       </div>
       ${tel?`<a class="tel-btn" href="tel:${tel}" onclick="event.stopPropagation()">📞</a>`:''}
     </div>
-    <div class="sv-det">
+    <div class="sv-det">${svDet(p,false)}</div>
+  </div>`;
+}
+
+// Bloc de modification (étape, rappel, notes…) : dans la carte et dans la grande fiche
+function svDet(p,inFiche){
+  const s=p.suivi, id=p.id;
+  const noDate=DATE_REQ.includes(s.statut)&&!whenOf(p);
+  const opts=ST.map(([k,l])=>`<option value="${k}" ${k===s.statut?'selected':''}>${l}</option>`).join('');
+  const notes=inFiche?'':[...s.notes].reverse().map(n=>`<div class="nt-i"><div class="nt-d">${fmt(new Date(n.t))}</div>${esc(n.txt)}</div>`).join('');
+  return `
       ${!p.manual&&p.why?`<div class="sv-sub">💡 ${esc(p.why)}${p.rating?` · ⭐${p.rating} (${p.reviews})`:''}</div>`:''}
       ${regLine(p)}
       <div class="row2">
@@ -1385,13 +1488,12 @@ function svCard(p){
         <div class="act av" onclick="openAudit('${id}')">📄 Audit</div>
         ${p.reg?'':`<div class="act" onclick="checkReg('${id}')">🏛 Registre</div>`}
         <div class="act" onclick="removeSuivi('${id}')" style="color:var(--red)">Retirer du suivi</div>
-      </div>
-    </div>
-  </div>`;
+      </div>`;
 }
 
 function renderSuivi(){
   renderTodo();
+  if(fcId) renderFiche();
   const wrap=document.getElementById('sv-list'); if(!wrap)return;
   const q=(document.getElementById('sv-q').value||'').trim().toLowerCase();
   let list=prospects.filter(p=>p.suivi&&p.nom);
